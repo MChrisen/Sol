@@ -5,14 +5,15 @@
 % så scriptet er selvstændigt.
 %
 % Figuren: I er blå og P orange. Modellen er en mørk linje, målingen er
-% alle målepunkter som små lyse prikker under linjen. Akserne skaleres automatisk med
-% flugtende gitter, og legend og tabel placeres, hvor de dækker mindst.
+% alle målepunkter som små, hule, lyse firkanter under linjen. Akserne
+% skaleres automatisk med flugtende gitter, og legend og tabel placeres,
+% hvor de dækker mindst.
 
 %% ===================== INDSTILLINGER – RET HER =====================
 modelnavn = 'MLT_3delstrenge_G250-750-500_T25_model';    % uden endelse, som iv_pv_model_figur.m navngav den
 spirefil  = fullfile('LabData', 'MLT_3delstrenge_G250-750-500_maaling.csv');
 flash_nr  = 1;              % hvilken flash i filen (MCMode giver op til 3)
-maalenavn = 'måling';        % betegnelse for målingen i legenden
+maalenavn = 'Spire';        % betegnelse for målingen i legenden
 
 mappe     = 'LabModelFigur';                              % model-.mat ligger her, figur gemmes her
 gemnavn   = [erase(modelnavn, '_model') '_sammenligning']; % '' = gem ikke
@@ -22,8 +23,9 @@ x_lim       = [];           % [] = automatisk, ellers fx [0 40]
 yI_lim      = [];           % [] = automatisk, ellers fx [0 10]
 yP_lim      = [];           % [] = automatisk, ellers fx [0 250]
 vis_tabel   = true;         % tabel med nøgletal i figuren
-prik        = 2.5;          % målepunkternes størrelse
-lyshed      = 0.55;         % hvor meget lysere målepunkterne er end modellinjen (0 = samme farve, 1 = hvid)
+firkant     = 3;            % målepunkternes størrelse
+kant        = 0.4;          % firkanternes kanttykkelse
+lyshed      = 0.35;         % hvor meget lysere målepunkterne er end modellinjen (0 = samme farve, 1 = hvid)
 % ====================================================================
 
 %% Indlæs model
@@ -64,15 +66,17 @@ nRMSE_I  = RMSE_I / Nm.Isc * 100;
 afv = @(model, maal) (maal - model) / model * 100;
 
 %% Figur
-% Målepunkterne er små, kantløse prikker i en lys udgave af kurvens farve og
-% ligger UNDER modellinjen. Så ses både alle målepunkter (som et lyst bånd
-% omkring linjen) og modellen (som den mørke linje gennem båndet), også
-% når de næsten falder sammen.
+% Målepunkterne er små, hule firkanter med tynd kant i en lysere udgave af
+% kurvens farve og ligger UNDER modellinjen. De hule firkanter kan skelnes
+% enkeltvis, og modellen ses som den mørke linje gennem dem, også når de
+% næsten falder sammen.
 cI  = [0 0.4470 0.7410];                      % strøm: blå
 cP  = [0.8500 0.3250 0.0980];                 % effekt: orange
 lys = @(c) c + (1 - c)*lyshed;                % lysere udgave af en farve
-mkI = {'o', 'LineStyle', 'none', 'MarkerSize', prik, 'MarkerFaceColor', lys(cI), 'MarkerEdgeColor', 'none'};
-mkP = {'o', 'LineStyle', 'none', 'MarkerSize', prik, 'MarkerFaceColor', lys(cP), 'MarkerEdgeColor', 'none'};
+mkI = {'s', 'LineStyle', 'none', 'MarkerSize', firkant, 'LineWidth', kant, ...
+       'MarkerEdgeColor', lys(cI), 'MarkerFaceColor', 'none'};
+mkP = {'s', 'LineStyle', 'none', 'MarkerSize', firkant, 'LineWidth', kant, ...
+       'MarkerEdgeColor', lys(cP), 'MarkerFaceColor', 'none'};
 
 [xl, yI, yP, nt] = akser(max(Nm.Voc, Ns.Voc), max([M.I; Im]), max([M.P; Pm]), ...
                          x_lim, yI_lim, yP_lim);
@@ -95,11 +99,9 @@ plot(ax, Ns.Vmpp, Ns.Pmpp, 'kd', 'MarkerFaceColor', [1 0.8 0], 'MarkerSize', 8, 
 plot(ax, Nm.Vmpp, Nm.Pmpp, 'ko', 'MarkerFaceColor', 'r', 'MarkerSize', 5, 'Tag', 'model_MPP')
 ylabel(ax, 'Effekt P [W]')
 
-% Usynlige kopier til legenden, så prikkerne er store nok til at kunne ses dér
-hIm = plot(ax, NaN, NaN, 'o', 'LineStyle', 'none', 'MarkerSize', 5, ...
-    'MarkerFaceColor', lys(cI), 'MarkerEdgeColor', 'none');
-hPm = plot(ax, NaN, NaN, 'o', 'LineStyle', 'none', 'MarkerSize', 5, ...
-    'MarkerFaceColor', lys(cP), 'MarkerEdgeColor', 'none');
+% Usynlige kopier til legenden, så firkanterne er store nok til at kunne ses dér
+hIm = plot(ax, NaN, NaN, mkI{:}, 'MarkerSize', 5);
+hPm = plot(ax, NaN, NaN, mkP{:}, 'MarkerSize', 5);
 
 xlabel(ax, 'Spænding V [V]')
 saet_akser(ax, xl, yI, yP, nt, cI, cP)
