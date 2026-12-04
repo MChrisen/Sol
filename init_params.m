@@ -16,6 +16,8 @@ Rs_m  = 0.3796199739;
 Rsh_m = 296.5974308;
 alpha_m = 0.002112; %A/K
 
+Rsh_dark = 12.7;
+
 % En celle
 IL_ref  = IL_m;
 I0_ref  = I0_m;

@@ -1,8 +1,13 @@
 %% Sammenligning af model og Spire-måling – IV- og PV-kurve oven i hinanden
 % Indlæser modeldata (.mat fra iv_pv_model_figur.m) og en CSV-eksport fra
-% Spire-solsimulatoren, tegner dem i samme layout som modelfiguren og
-% gemmer som .pdf og .fig. laes_spire ligger som lokal funktion nederst,
+% Spire-solsimulatoren, tegner dem i samme stil som modelfiguren og gemmer
+% som .pdf og .fig. Alle hjælpefunktioner (bl.a. laes_spire) ligger nederst,
 % så scriptet er selvstændigt.
+%
+% Figuren: model = blå linjer, måling = orange punkter. Kurverne er mærket
+% I og P direkte, så legenden kun skal skelne model og måling. Akserne
+% skaleres automatisk med flugtende gitter, målepunkterne fordeles jævnt
+% langs kurven, og legend og tabel placeres, hvor de dækker mindst.
 
 %% ===================== INDSTILLINGER – RET HER =====================
 modelnavn = 'MLT_3delstrenge_G250-750-500_T25_model';    % uden endelse, som iv_pv_model_figur.m navngav den
@@ -14,11 +19,11 @@ mappe     = 'LabModelFigur';                              % model-.mat ligger he
 gemnavn   = [erase(modelnavn, '_model') '_sammenligning']; % '' = gem ikke
 
 % Plot
-x_lim     = [0 40];         % [V]
-yI_lim    = [0 10];         % [A]
-yP_lim    = [0 260];        % [W]
-hver      = 5;              % vis kun hver n'te målepunkt som markør (kun plot)
-tekst_pos = [0.04 0.74];    % tekstboksens øverste venstre hjørne (normaliseret)
+x_lim       = [];           % [] = automatisk, ellers fx [0 40]
+yI_lim      = [];           % [] = automatisk, ellers fx [0 10]
+yP_lim      = [];           % [] = automatisk, ellers fx [0 250]
+n_markoerer = 40;           % viste målepunkter pr. kurve (jævnt langs kurven; kun plot)
+vis_tabel   = true;         % tabel med nøgletal i figuren
 % ====================================================================
 
 %% Indlæs model
@@ -27,6 +32,13 @@ M = load(modelmat);
 if isfield(M, 'resultat'), M = M.resultat; end   % nye filer: alt samlet i structen 'resultat'
 T_model = NaN;
 if isfield(M, 'T'), T_model = M.T; elseif isfield(M, 'T_sim'), T_model = M.T_sim; end
+M.V = M.V(:);  M.I = M.I(:);  M.P = M.P(:);
+if isfield(M, 'Voc')                              % nøgletal gemt af den nye version
+    Nm = struct('Isc', M.Isc, 'Voc', M.Voc, 'Vmpp', M.Vmp, 'Impp', M.Imp, ...
+                'Pmpp', M.Pmax, 'FF', M.FF);
+else
+    Nm = noegletal(M.V, M.I);
+end
 
 %% Indlæs måling
 S = laes_spire(spirefil);
@@ -35,82 +47,104 @@ if flash_nr > numel(S.flash)
 end
 F  = S.flash(flash_nr);
 Vm = F.V(:);  Im = F.I(:);
-ok = Vm >= 0 & Im >= 0;                       % kun første kvadrant
+ok = Vm >= 0 & Im >= 0;                       % kun første kvadrant (fjerner også starttransienten)
 Vm = Vm(ok);  Im = Im(ok);
 Pm = Vm .* Im;
+Ns = noegletal(Vm, Im);                       % lokale fit dæmper målestøjen
 
-[Pmax_m, k] = max(Pm);
-Vmp_m = Vm(k);
-Imp_m = Im(k);
-
-%% Nøgletal
+%% Afvigelse langs kurven
 % Modellens strøm ved de målte spændinger (kun inden for modellens område)
 [Vu, iu] = unique(M.V);
 Iu       = M.I(iu);
 I_mod    = interp1(Vu, Iu, Vm, 'linear', NaN);
 f        = ~isnan(I_mod);
 RMSE_I   = sqrt(mean((Im(f) - I_mod(f)).^2));
-Isc_mod  = interp1(Vu, Iu, 0, 'linear', 'extrap');
-nRMSE_I  = RMSE_I / Isc_mod * 100;
+nRMSE_I  = RMSE_I / Nm.Isc * 100;
 
 afv = @(model, maal) (maal - model) / model * 100;
 
 %% Figur
-cI    = [0 0.4470 0.7410];                    % standardfarver for venstre/højre akse
-cP    = [0.8500 0.3250 0.0980];
-guide = {':', 'Color', [0.45 0.45 0.45], 'LineWidth', 1, 'HandleVisibility', 'off'};
-idx   = 1:max(1, round(hver)):numel(Vm);      % markører, der vises
+cM = [0 0.4470 0.7410];                       % model: blå
+cS = [0.8500 0.3250 0.0980];                  % måling: orange
+mk = {'LineStyle', 'none', 'MarkerSize', 3.5, 'LineWidth', 0.7, 'Color', cS};
 
-figure
-set(gcf, 'Units', 'centimeters', 'Position', [2 2 14 9])
+[xl, yI, yP, nt] = akser(max(Nm.Voc, Ns.Voc), max([M.I; Im]), max([M.P; Pm]), ...
+                         x_lim, yI_lim, yP_lim);
+
+fig = figure('Units', 'centimeters', 'Position', [2 2 14 9], 'Color', 'w');
+ax  = axes(fig);
+
+% Målepunkter jævnt fordelt langs kurven på skærmen (ellers klumper de sig ved knæet)
+nx = @(v) (v - xl(1))/diff(xl);
+nI = @(i) (i - yI(1))/diff(yI);
+nP = @(p) (p - yP(1))/diff(yP);
+ar = (ax.Position(3)*fig.Position(3)) / (ax.Position(4)*fig.Position(4));  % bredde/højde
+idxI = jaevn(nx(Vm), nI(Im), n_markoerer, ar);
+idxP = jaevn(nx(Vm), nP(Pm), n_markoerer, ar);
 
 % --- Venstre akse: strøm ---
-yyaxis left
-hI  = plot(M.V, M.I, '-', 'Color', cI, 'LineWidth', 1.5, 'Tag', 'model_I'); hold on
-hIm = plot(Vm, Im, 'o', 'Color', cI, 'LineStyle', 'none', 'MarkerSize', 3.5, ...
-    'MarkerIndices', idx, 'Tag', 'maaling_I');
-plot([0 M.Vmp], [M.Imp M.Imp], guide{:})
-plot(M.Vmp, M.Imp, 'ko', 'MarkerFaceColor', 'k', 'MarkerSize', 6, 'HandleVisibility', 'off')
-ylabel('Strøm I [A]')
-ylim(yI_lim)
+yyaxis(ax, 'left')
+plot(ax, M.V, M.I, '-', 'Color', cM, 'LineWidth', 1.5, 'Tag', 'model_I');  hold(ax, 'on')
+plot(ax, Vm, Im, 'o', mk{:}, 'MarkerIndices', idxI, 'Tag', 'maaling_I')
+ylabel(ax, 'Strøm I [A]')
 
 % --- Højre akse: effekt ---
-yyaxis right
-hP  = plot(M.V, M.P, '-', 'Color', cP, 'LineWidth', 1.5, 'Tag', 'model_P'); hold on
-hPm = plot(Vm, Pm, 's', 'Color', cP, 'LineStyle', 'none', 'MarkerSize', 3.5, ...
-    'MarkerIndices', idx, 'Tag', 'maaling_P');
-plot([M.Vmp M.Vmp], [0 M.Pmax], guide{:})
-plot([M.Vmp x_lim(2)], [M.Pmax M.Pmax], guide{:})
-hM  = plot(M.Vmp, M.Pmax, 'ko', 'MarkerFaceColor', 'r', 'MarkerSize', 7, 'Tag', 'model_MPP');
-hMm = plot(Vmp_m, Pmax_m, 'kd', 'MarkerFaceColor', [1 0.8 0], 'MarkerSize', 7, 'Tag', 'maaling_MPP');
-ylabel('Effekt P [W]')
-ylim(yP_lim)
+yyaxis(ax, 'right')
+plot(ax, M.V, M.P, '-', 'Color', cM, 'LineWidth', 1.5, 'Tag', 'model_P');  hold(ax, 'on')
+plot(ax, Vm, Pm, 'o', mk{:}, 'MarkerIndices', idxP, 'Tag', 'maaling_P')
+plot(ax, Nm.Vmpp, Nm.Pmpp, 'o', 'MarkerFaceColor', cM, 'MarkerEdgeColor', 'k', ...
+    'MarkerSize', 7, 'Tag', 'model_MPP')
+plot(ax, Ns.Vmpp, Ns.Pmpp, 'd', 'MarkerFaceColor', cS, 'MarkerEdgeColor', 'k', ...
+    'MarkerSize', 7, 'Tag', 'maaling_MPP')
+ylabel(ax, 'Effekt P [W]')
 
-xlabel('Spænding V [V]')
-xlim(x_lim)
-grid on
+% Usynlige linjer, så legenden viser præcis to poster
+hLM = plot(ax, NaN, NaN, '-', 'Color', cM, 'LineWidth', 1.5);
+hLS = plot(ax, NaN, NaN, 'o', mk{:});
 
-% Tekstboks: model vs. måling (fast bredde, så kolonnerne flugter)
-raek  = @(n, a, b) sprintf('%-9s%7.2f%8.2f%+8.1f%%', n, a, b, afv(a, b));
-tekst = { sprintf('%-9s%7s%8s%9s', '', 'Model', 'Måling', 'Afv.'), ...
-          raek('Vmp [V]',  M.Vmp,  Vmp_m), ...
-          raek('Imp [A]',  M.Imp,  Imp_m), ...
-          raek('Pmax [W]', M.Pmax, Pmax_m), ...
-          sprintf('RMSE(I) = %.3f A (%.1f%% af Isc)', RMSE_I, nRMSE_I) };
-text(tekst_pos(1), tekst_pos(2), tekst, 'Units', 'normalized', ...
-    'VerticalAlignment', 'top', 'Interpreter', 'none', 'FontName', 'FixedWidth', ...
-    'BackgroundColor', 'w', 'EdgeColor', [0.6 0.6 0.6], 'Margin', 4, 'FontSize', 8)
+xlabel(ax, 'Spænding V [V]')
+saet_akser(ax, xl, yI, yP, nt)
 
-legend([hI hP hM hIm hPm hMm], ...
-    {'I model', 'P model', 'MPP model', ['I ' maalenavn], ['P ' maalenavn], ['MPP ' maalenavn]}, ...
-    'Location', 'south', 'NumColumns', 3, 'FontSize', 8, 'AutoUpdate', 'off')
-hold off
+% --- Kurveetiketter (over den højeste I-kurve, under den laveste P-kurve) ---
+VI = 0.45*min(Nm.Voc, Ns.Voc);   VP = 0.5*min(Nm.Vmpp, Ns.Vmpp);
+[Vs, is] = unique(Vm);
+I_top  = max(interp1(Vu, Iu, VI), interp1(Vs, Im(is), VI));
+P_bund = min(interp1(Vu, M.P(iu), VP), interp1(Vs, Pm(is), VP));
+R = etiketter(ax, VI, I_top, VP, P_bund, xl, yI, yP);
+
+% Punkter, legend og tabel skal undgå (aksenormaliseret)
+xy = [nx(M.V) nI(M.I);  nx(M.V) nP(M.P);  nx(Vm) nI(Im);  nx(Vm) nP(Pm);
+      nx([Nm.Vmpp; Ns.Vmpp]) nP([Nm.Pmpp; Ns.Pmpp])];
+
+lg = legend([hLM hLS], {'Model', maalenavn}, 'Orientation', 'horizontal', ...
+    'FontSize', 8, 'ItemTokenSize', [14 8], 'AutoUpdate', 'off');
+R  = [R; placer(lg, ax, xy, R)];
+
+% --- Tabel: model vs. måling (fast bredde, så kolonnerne flugter) ---
+if vis_tabel
+    raek  = @(n, a, b, d) sprintf(['%-9s%8.' d 'f%8.' d 'f%+7.1f%%'], n, a, b, afv(a, b));
+    tekst = { sprintf('%-9s%8s%8s%8s', '', 'Model', 'Måling', 'Afv.'), ...
+              raek('Isc [A]',  Nm.Isc,  Ns.Isc,  '2'), ...
+              raek('Voc [V]',  Nm.Voc,  Ns.Voc,  '2'), ...
+              raek('Vmp [V]',  Nm.Vmpp, Ns.Vmpp, '2'), ...
+              raek('Imp [A]',  Nm.Impp, Ns.Impp, '2'), ...
+              raek('Pmax [W]', Nm.Pmpp, Ns.Pmpp, '1'), ...
+              raek('FF [-]',   Nm.FF,   Ns.FF,   '3'), ...
+              sprintf('RMSE(I) = %.3f A (%.1f%% af Isc)', RMSE_I, nRMSE_I) };
+    tb = text(ax, 0, 0, tekst, 'Units', 'normalized', 'VerticalAlignment', 'bottom', ...
+        'Interpreter', 'none', 'FontName', 'FixedWidth', 'FontSize', 7.5, ...
+        'BackgroundColor', 'w', 'EdgeColor', [0.6 0.6 0.6], 'Margin', 3);
+    placer(tb, ax, xy, R);
+end
+hold(ax, 'off')
 
 %% Udskriv resultater
-res.model   = struct('Vmp', M.Vmp, 'Imp', M.Imp, 'Pmax', M.Pmax);
-res.maaling = struct('Vmp', Vmp_m, 'Imp', Imp_m, 'Pmax', Pmax_m);
-res.afv_pct = struct('Vmp', afv(M.Vmp, Vmp_m), 'Imp', afv(M.Imp, Imp_m), ...
-                     'Pmax', afv(M.Pmax, Pmax_m));
+felter = {'Isc', 'Voc', 'Vmpp', 'Impp', 'Pmpp', 'FF'};
+res.model   = Nm;
+res.maaling = Ns;
+for k = 1:numel(felter)
+    res.afv_pct.(felter{k}) = afv(Nm.(felter{k}), Ns.(felter{k}));
+end
 res.RMSE_I      = RMSE_I;
 res.nRMSE_I_pct = nRMSE_I;
 res.n_punkter   = nnz(f);
@@ -125,24 +159,35 @@ fprintf('\n');
 if ~isnan(T_model)
     fprintf('Model     : T = %g °C\n', T_model);
 end
-fprintf('Model     : Vmp = %.2f V, Imp = %.2f A, Pmax = %.2f W\n', M.Vmp, M.Imp, M.Pmax);
-fprintf('Måling    : Vmp = %.2f V, Imp = %.2f A, Pmax = %.2f W\n', Vmp_m, Imp_m, Pmax_m);
+fprintf('%-10s%9s%9s%9s\n', '', 'Model', 'Måling', 'Afv.');
+enh = {'A', 'V', 'V', 'A', 'W', '-'};
+for k = 1:numel(felter)
+    fprintf('%-6s[%s]%9.3f%9.3f%+8.1f %%\n', felter{k}, enh{k}, ...
+        Nm.(felter{k}), Ns.(felter{k}), res.afv_pct.(felter{k}));
+end
 fprintf('Spire selv: Pmax = %.2f W\n', F.hoved.Pmax);
-fprintf('Afvigelse : Vmp %+.1f %%, Imp %+.1f %%, Pmax %+.1f %%\n', ...
-    res.afv_pct.Vmp, res.afv_pct.Imp, res.afv_pct.Pmax);
 fprintf('RMSE(I)   = %.3f A (%.1f %% af Isc) over %d punkter\n', RMSE_I, nRMSE_I, nnz(f));
 
 %% Gem
 if ~isempty(gemnavn)
     if ~isfolder(mappe), mkdir(mappe); end
     gemfil = fullfile(mappe, gemnavn);
-    exportgraphics(gcf, [gemfil '.pdf'], 'ContentType', 'vector');
-    savefig(gcf, [gemfil '.fig']);
+    exportgraphics(fig, [gemfil '.pdf'], 'ContentType', 'vector');
+    savefig(fig, [gemfil '.fig']);
     fprintf('Gemt      : %s.pdf / .fig\n', gemfil);
 end
 
 
 %% ======================= LOKALE FUNKTIONER =======================
+function idx = jaevn(xn, yn, n, ar)
+%JAEVN  n indeks fordelt med lige stor afstand langs kurven, som den ser ud
+%   på skærmen (ar = aksernes bredde/højde).
+s = [0; cumsum(hypot(diff(xn)*ar, diff(yn)))];
+if s(end) == 0, idx = 1; return; end
+[~, idx] = min(abs(s - linspace(0, s(end), n)), [], 1);
+idx = unique(idx);
+end
+
 function S = laes_spire(fil)
 %LAES_SPIRE  Indlæser en CSV-eksport fra Spire-solsimulatoren.
 %   S = laes_spire(fil) returnerer
@@ -216,4 +261,159 @@ end
 
 function v = hent(meta, navn)
 if isfield(meta, navn) && isnumeric(meta.(navn)), v = meta.(navn); else, v = NaN; end
+end
+
+function [xl, yI, yP, n] = akser(Vmax, Imax, Pmax, x_lim, yI_lim, yP_lim)
+%AKSER  Automatiske aksegrænser. Begge y-akser får samme antal intervaller n
+%   med pæne trin (1, 2, 2,5 eller 5 x 10^k), så gitterlinjerne flugter med
+%   tallene på begge akser. Faste grænser ([] = automatisk) overtrumfer.
+luft = 1.12;                                     % plads over kurverne til etiketter
+if isempty(x_lim)
+    s  = paent(Vmax*1.02/8);
+    xl = [0 s*ceil(Vmax*1.02/s)];
+else
+    xl = x_lim;
+end
+bedst = inf;
+for k = 4:7                                      % vælg n med mindst tom plads
+    sI = paent(Imax*luft/k);  sP = paent(Pmax*luft/k);
+    spild = sI*k/(Imax*luft) + sP*k/(Pmax*luft);
+    if spild < bedst - 1e-9
+        bedst = spild;  n = k;  yI = [0 sI*k];  yP = [0 sP*k];
+    end
+end
+if ~isempty(yI_lim), yI = yI_lim; end
+if ~isempty(yP_lim), yP = yP_lim; end
+if ~isempty(yI_lim) || ~isempty(yP_lim)          % faste grænser: find fælles n, hvis muligt
+    n = NaN;
+    for k = 4:8
+        if er_paen(diff(yI)/k) && er_paen(diff(yP)/k), n = k; break; end
+    end
+end
+end
+
+function s = paent(x)
+% Mindste pæne trin >= x.
+e = 10^floor(log10(x));
+k = [1 2 2.5 5 10];
+s = k(find(k*e >= x*(1 - 1e-9), 1))*e;
+end
+
+function ok = er_paen(x)
+ok = abs(paent(x) - x) < 1e-9*x;
+end
+
+function saet_akser(ax, xl, yI, yP, n)
+% Grænser, flugtende gitter, sorte akser og ens skrift.
+yyaxis(ax, 'left');   ylim(ax, yI);
+if ~isnan(n), yticks(ax, linspace(yI(1), yI(2), n + 1)); end
+yyaxis(ax, 'right');  ylim(ax, yP);
+if ~isnan(n), yticks(ax, linspace(yP(1), yP(2), n + 1)); end
+xlim(ax, xl);
+ax.YAxis(1).Color = 'k';  ax.YAxis(2).Color = 'k';
+ax.FontSize = 9;
+grid(ax, 'on');  box(ax, 'on');
+end
+
+function R = etiketter(ax, VI, I_top, VP, P_bund, xl, yI, yP)
+%ETIKETTER  Skriver 'I' over strømkurven og 'P' under effektkurven direkte
+%   i plottet, så legenden ikke skal forklare, hvilken kurve der er hvilken.
+%   R: etiketternes rektangler [x y b h] i aksenormaliserede koordinater.
+stil = {'FontSize', 10, 'FontAngle', 'italic', 'FontWeight', 'bold'};
+yyaxis(ax, 'left')
+tI = text(ax, VI, I_top + 0.03*diff(yI), 'I', stil{:}, ...
+    'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom');
+yyaxis(ax, 'right')
+tP = text(ax, VP + 0.015*diff(xl), P_bund - 0.03*diff(yP), 'P', stil{:}, ...
+    'HorizontalAlignment', 'left', 'VerticalAlignment', 'top');
+drawnow
+tI.Units = 'normalized';  tP.Units = 'normalized';
+R = [tI.Extent; tP.Extent];
+end
+
+function rekt = placer(h, ax, xy, optaget)
+%PLACER  Flytter en legend eller tekstboks derhen i akserne, hvor den dækker
+%   færrest datapunkter og ikke overlapper allerede placerede objekter.
+%   xy       Nx2 datapunkter i aksenormaliserede koordinater (0-1)
+%   optaget  Kx4 rektangler [x y b h], der ikke må dækkes
+%   rekt     det valgte rektangel, så næste objekt kan undgå det
+drawnow
+pad  = 0.015;
+erLg = isa(h, 'matlab.graphics.illustration.Legend');
+ap   = ax.Position;                             % aksernes placering i figuren (normaliseret)
+if erLg
+    h.Units = 'normalized';
+    lp = h.Position;
+    b  = lp(3)/ap(3);  hh = lp(4)/ap(4);
+else
+    e  = h.Extent;
+    b  = e(3);  hh = e(4);
+end
+xs = pad:0.01:(1 - b - pad);
+ys = pad:0.01:(1 - hh - pad);
+if isempty(xs) || isempty(ys)                   % for stor til akserne: lad den være
+    rekt = zeros(0, 4);  return
+end
+bedst = inf;  xb = xs(1);  yb = ys(end);
+for x = xs
+    ix = xy(:, 1) > x - pad & xy(:, 1) < x + b + pad;
+    for y = ys
+        c = nnz(ix & xy(:, 2) > y - pad & xy(:, 2) < y + hh + pad);
+        for k = 1:size(optaget, 1)
+            o  = optaget(k, :);
+            ox = max(0, min(x + b, o(1) + o(3)) - max(x, o(1)));
+            oy = max(0, min(y + hh, o(2) + o(4)) - max(y, o(2)));
+            c  = c + 1e4*ox*oy;
+        end
+        c = c + 0.5*min([x, 1 - x - b, y, 1 - y - hh]);   % foretræk tæt på kanten
+        if c < bedst, bedst = c;  xb = x;  yb = y; end
+    end
+end
+if erLg
+    h.Position = [ap(1) + xb*ap(3), ap(2) + yb*ap(4), lp(3), lp(4)];
+else
+    h.Position(1:2) = h.Position(1:2) + [xb yb] - e(1:2);
+end
+rekt = [xb yb b hh];
+end
+
+function N = noegletal(V, I)
+%NOEGLETAL  Isc, Voc, Vmpp, Impp, Pmpp og FF for en IV-kurve (samme metode
+%   som iv_noegletal.m). Lokale fit dæmper støj i målinger:
+%     Isc: ret linje gennem V < 10 % af Voc
+%     Voc: ret linje V(I) gennem |I| < 10 % af Isc, ekstrapoleret til I = 0
+%     MPP: 3.-gradspolynomium P(V) inden for +-4 % af Voc om det højeste punkt
+[V, k] = sort(V(:));  I = I(k);  I = I(:);
+j = find(I(1:end-1) > 0 & I(2:end) <= 0, 1);
+if isempty(j)
+    m = I < 0.10*max(I) & V > 0.5*max(V);
+    c = polyfit(I(m), V(m), 1);   Voc0 = c(2);
+else
+    Voc0 = V(j) - I(j)*(V(j+1) - V(j))/(I(j+1) - I(j));
+end
+m = abs(I) < 0.10*max(I) & V > 0.5*Voc0;
+if nnz(m) >= 3
+    c = polyfit(I(m), V(m), 1);   N.Voc = c(2);
+else
+    N.Voc = Voc0;
+end
+m = V >= -0.05*N.Voc & V < 0.10*N.Voc;
+if nnz(m) >= 3
+    c = polyfit(V(m), I(m), 1);   N.Isc = c(2);
+else
+    N.Isc = interp1(V, I, 0, 'linear', 'extrap');
+end
+P = V.*I;
+[Pmax, k] = max(P);
+m = abs(V - V(k)) < 0.04*N.Voc;
+N.Vmpp = V(k);  N.Pmpp = Pmax;
+if nnz(m) >= 6
+    dv = V(m) - V(k);
+    [c, ~, mu] = polyfit(dv, P(m), 3);
+    x = linspace(min(dv), max(dv), 4001);
+    [N.Pmpp, j] = max(polyval(c, x, [], mu));
+    N.Vmpp = V(k) + x(j);
+end
+N.Impp = N.Pmpp/N.Vmpp;
+N.FF   = N.Pmpp/(N.Isc*N.Voc);
 end
