@@ -16,11 +16,16 @@
 beskrivelse  = 'MLT_3delstrenge';  % hvad der er simuleret, fx 'MLT_3delstrenge' eller 'T2-C5-f50'
 G_sim        = G_cell;             % indstrålingen modellen brugte [W/m^2] – 60x1 eller 1 værdi
                                    % pr. delstreng, fx [G1 G2 G3]
-T_sim        = T_cell;             % celletemperaturen modellen brugte [°C] – eller et tal,
+T_sim        = T_cell;             % celletemperaturen modellen brugte [°C eller K] – eller et tal,
                                    % hvis den står fast i modellen
 n_delstrenge = 3;
 mappe        = 'LabModelFigur';
 % ====================================================================
+
+% Modellen regner i kelvin – navn og .mat-fil bruger °C
+if T_sim > 150
+    T_sim = T_sim - 273.15;
+end
 
 navn = [lav_navn(beskrivelse, G_sim, T_sim, n_delstrenge) '_model'];
 if ~isfolder(mappe), mkdir(mappe); end
@@ -85,8 +90,16 @@ fprintf('%s\nMPP: Vmp = %.2f V, Imp = %.2f A, Pmax = %.2f W\n', navn, Vmp, Imp, 
 % --- Gem ---
 exportgraphics(gcf, [fil '.pdf'], 'ContentType', 'vector');   % til rapporten
 savefig(gcf, [fil '.fig']);                                    % til senere redigering
-save([fil '.mat'], 'V', 'I', 'P', 'Vmp', 'Imp', 'Pmax', ...    % til sammenligning med målinger
-     'G_sim', 'T_sim', 'beskrivelse');
+% Alt samles i én struct, så .mat-filen kun indeholder én variabel: resultat
+resultat = struct( ...
+    'navn',        navn, ...
+    'beskrivelse', beskrivelse, ...
+    'tidspunkt',   datetime('now'), ...
+    'G',           G_sim, ...          % indstråling [W/m^2], som modellen fik den
+    'T',           T_sim, ...          % celletemperatur [°C]
+    'V', V, 'I', I, 'P', P, ...        % IV- og PV-kurve (første kvadrant)
+    'Vmp', Vmp, 'Imp', Imp, 'Pmax', Pmax);
+save([fil '.mat'], 'resultat');                                % til sammenligning med målinger
 
 
 %% ======================= LOKALE FUNKTIONER =======================
@@ -110,6 +123,6 @@ elseif mod(numel(G), nd) == 0                       % én kolonne pr. delstreng
 else                                                % passer ikke med delstrengene
     gdel = sprintf('G%dtil%d', min(G), max(G));
 end
-tdel = ['T' strrep(sprintf('%g', T), '.', 'p')];    % 47.5 -> T47p5
+tdel = ['T' strrep(sprintf('%g', round(T, 1)), '.', 'p')];   % 22.43 -> T22p4, 25 -> T25
 navn = strjoin({beskrivelse, gdel, tdel}, '_');
 end
