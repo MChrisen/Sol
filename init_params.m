@@ -31,6 +31,11 @@ V_oc_single = 22.8/Ns;
 
 % Celler
 G_cell = 1000 * ones(Ns,1);
+G_cell(1) = 250;
+G_cell(21) = 750;
+G_cell(60) = 500;
+T_cell = 273.15 + 22.4283;
+
 % Geometri mm.
 beta_p      = 35;          % hældning
 gamma_p     = 180;         % modulazimut, samme konvention som gamma_s (syd = 180)

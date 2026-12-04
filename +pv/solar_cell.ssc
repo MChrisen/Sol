@@ -1,53 +1,55 @@
 component solar_cell
 % Single-diode + De Soto. Rsh constant => G=0 OK.
-
+% Ovenstående kommentar er blot grundet gammel navngivning og en stor mængde bøvl, hvis navnet ændres, da blokken navngives efter dette ved ssc_build.
+% Solcelle (De Soto + moerk shunt)
+% Single-diode + De Soto med mørk shunt og temperatur som input.
+% Shunt-grenen er De Soto-shunten (Rsh_ref*Gref/G) parallelt med en
+% konstant mørk shunt Rsh_moerk:
+%   Rsh = (Rsh_ref*Gref/G) || Rsh_moerk
+% G = 0 giver Rsh = Rsh_moerk (ingen division med 0).
+% Alle parametre er PR. CELLE. Temperaturen T er et fysisk signal i kelvin.
+% OBS: første kommentarlinje er blokkens navn i pv_lib - ændres den,
+% brydes linkene i modellen.
     nodes
         p = foundation.electrical.electrical; % +:left
         n = foundation.electrical.electrical; % -:right
     end
-
     inputs
-        G = {1000, 'W/m^2'};
+        T = {298.15, 'K'};       % T:right
+        G = {1000,   'W/m^2'};   % G
     end
-
     parameters
-        IL_ref  = {8.627, 'A'};
-        I0_ref  = {4.5202e-11, 'A'};
-        a_ref   = {0.87812, 'V'};
-        Rs      = {0.20368, 'Ohm'};
-        Rsh_ref = {264.82, 'Ohm'};
-        Geps    = {1, 'W/m^2'};   % floor: giver Rsh(G=0) = 1000*Rsh_ref
-        alpha   = {0.00431, 'A/K'};
-        Gref    = {1000, 'W/m^2'};
-        T       = {298.15, 'K'};
-        Tref    = {298.15, 'K'};
-        Eg_ref  = {1.121, 'eV'};
-        dEgdT   = {0.0002677, '1/K'};
-        kB      = {8.617333262e-5, 'eV/K'};
+        IL_ref    = {8.627, 'A'};
+        I0_ref    = {4.5202e-11, 'A'};
+        a_ref     = {0.87812, 'V'};
+        Rs        = {0.20368, 'Ohm'};
+        Rsh_ref   = {264.82, 'Ohm'};
+        Rsh_moerk = {16, 'Ohm'};      % mørk shunt pr. celle, aflæst af halen: (Voc - V_knæk)/I_knæk
+        alpha     = {0.00431, 'A/K'};
+        Gref      = {1000, 'W/m^2'};
+        Tref      = {298.15, 'K'};
+        Eg_ref    = {1.121, 'eV'};
+        dEgdT     = {0.0002677, '1/K'};
+        kB        = {8.617333262e-5, 'eV/K'};
     end
-
     variables
         i = {0, 'A'};
         v = {0, 'V'};
     end
-
     branches
         i : n.i -> p.i;
     end
-
     intermediates
-        IL = (G/Gref) * (IL_ref + alpha*(T - Tref));
-        a  = a_ref * (T/Tref);
-        Eg = Eg_ref * (1 - dEgdT*(T - Tref));
-        I0 = I0_ref * (T/Tref)^3 * exp((Eg_ref/Tref - Eg/T)/kB);
-        Gsh = (G + Geps) / (Gref * Rsh_ref);   % shunt-konduktans, ingen division med G
+        IL  = (G/Gref) * (IL_ref + alpha*(T - Tref));
+        a   = a_ref * (T/Tref);
+        Eg  = Eg_ref * (1 - dEgdT*(T - Tref));
+        I0  = I0_ref * (T/Tref)^3 * exp((Eg_ref/Tref - Eg/T)/kB);
+        Rsh = Gref*Rsh_ref*Rsh_moerk / (G*Rsh_moerk + Gref*Rsh_ref);  % De Soto || mørk
     end
-
     equations
         v == p.v - n.v;
-        i == IL - I0*(exp((v + i*Rs)/a) - 1) - (v + i*Rs)*Gsh;
+        i == IL - I0*(exp((v + i*Rs)/a) - 1) - (v + i*Rs)/Rsh;
     end
-
     annotations
         Eg_ref : ExternalAccess = none;
         dEgdT  : ExternalAccess = none;
