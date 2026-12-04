@@ -4,15 +4,15 @@
 % som .pdf og .fig. Alle hjælpefunktioner (bl.a. laes_spire) ligger nederst,
 % så scriptet er selvstændigt.
 %
-% Figuren: I er blå og P orange. Modellen er linjer, målingen er alle
-% målepunkter som små hule markører. Akserne skaleres automatisk med
+% Figuren: I er blå og P orange. Modellen er en mørk linje, målingen er
+% alle målepunkter som små lyse prikker under linjen. Akserne skaleres automatisk med
 % flugtende gitter, og legend og tabel placeres, hvor de dækker mindst.
 
 %% ===================== INDSTILLINGER – RET HER =====================
 modelnavn = 'MLT_3delstrenge_G250-750-500_T25_model';    % uden endelse, som iv_pv_model_figur.m navngav den
 spirefil  = fullfile('LabData', 'MLT_3delstrenge_G250-750-500_maaling.csv');
 flash_nr  = 1;              % hvilken flash i filen (MCMode giver op til 3)
-maalenavn = 'Spire';        % betegnelse for målingen i legenden
+maalenavn = 'måling';        % betegnelse for målingen i legenden
 
 mappe     = 'LabModelFigur';                              % model-.mat ligger her, figur gemmes her
 gemnavn   = [erase(modelnavn, '_model') '_sammenligning']; % '' = gem ikke
@@ -22,6 +22,8 @@ x_lim       = [];           % [] = automatisk, ellers fx [0 40]
 yI_lim      = [];           % [] = automatisk, ellers fx [0 10]
 yP_lim      = [];           % [] = automatisk, ellers fx [0 250]
 vis_tabel   = true;         % tabel med nøgletal i figuren
+prik        = 2.5;          % målepunkternes størrelse
+lyshed      = 0.55;         % hvor meget lysere målepunkterne er end modellinjen (0 = samme farve, 1 = hvid)
 % ====================================================================
 
 %% Indlæs model
@@ -62,9 +64,15 @@ nRMSE_I  = RMSE_I / Nm.Isc * 100;
 afv = @(model, maal) (maal - model) / model * 100;
 
 %% Figur
-cI = [0 0.4470 0.7410];                       % strøm: blå
-cP = [0.8500 0.3250 0.0980];                  % effekt: orange
-mk = {'LineStyle', 'none', 'MarkerSize', 2.5, 'LineWidth', 0.5};   % små, hule målepunkter
+% Målepunkterne er små, kantløse prikker i en lys udgave af kurvens farve og
+% ligger UNDER modellinjen. Så ses både alle målepunkter (som et lyst bånd
+% omkring linjen) og modellen (som den mørke linje gennem båndet), også
+% når de næsten falder sammen.
+cI  = [0 0.4470 0.7410];                      % strøm: blå
+cP  = [0.8500 0.3250 0.0980];                 % effekt: orange
+lys = @(c) c + (1 - c)*lyshed;                % lysere udgave af en farve
+mkI = {'o', 'LineStyle', 'none', 'MarkerSize', prik, 'MarkerFaceColor', lys(cI), 'MarkerEdgeColor', 'none'};
+mkP = {'o', 'LineStyle', 'none', 'MarkerSize', prik, 'MarkerFaceColor', lys(cP), 'MarkerEdgeColor', 'none'};
 
 [xl, yI, yP, nt] = akser(max(Nm.Voc, Ns.Voc), max([M.I; Im]), max([M.P; Pm]), ...
                          x_lim, yI_lim, yP_lim);
@@ -72,19 +80,26 @@ mk = {'LineStyle', 'none', 'MarkerSize', 2.5, 'LineWidth', 0.5};   % små, hule 
 fig = figure('Units', 'centimeters', 'Position', [2 2 14 9], 'Color', 'w');
 ax  = axes(fig);
 
-% --- Venstre akse: strøm (model som linje, alle målepunkter ovenpå) ---
+% --- Venstre akse: strøm (målepunkter først, modellinjen ovenpå) ---
 yyaxis(ax, 'left')
-hI  = plot(ax, M.V, M.I, '-', 'Color', cI, 'LineWidth', 1.5, 'Tag', 'model_I');  hold(ax, 'on')
-hIm = plot(ax, Vm, Im, 'o', mk{:}, 'Color', cI, 'Tag', 'maaling_I');
+plot(ax, Vm, Im, mkI{:}, 'Tag', 'maaling_I');  hold(ax, 'on')
+hI = plot(ax, M.V, M.I, '-', 'Color', cI, 'LineWidth', 1.2, 'Tag', 'model_I');
 ylabel(ax, 'Strøm I [A]')
 
 % --- Højre akse: effekt ---
 yyaxis(ax, 'right')
-hP  = plot(ax, M.V, M.P, '-', 'Color', cP, 'LineWidth', 1.5, 'Tag', 'model_P');  hold(ax, 'on')
-hPm = plot(ax, Vm, Pm, 's', mk{:}, 'Color', cP, 'Tag', 'maaling_P');
-plot(ax, Nm.Vmpp, Nm.Pmpp, 'ko', 'MarkerFaceColor', 'r', 'MarkerSize', 7, 'Tag', 'model_MPP')
-plot(ax, Ns.Vmpp, Ns.Pmpp, 'kd', 'MarkerFaceColor', [1 0.8 0], 'MarkerSize', 7, 'Tag', 'maaling_MPP')
+plot(ax, Vm, Pm, mkP{:}, 'Tag', 'maaling_P');  hold(ax, 'on')
+hP = plot(ax, M.V, M.P, '-', 'Color', cP, 'LineWidth', 1.2, 'Tag', 'model_P');
+% MPP: målingens ruder bagved og lidt større, så modellens cirkel ses ovenpå
+plot(ax, Ns.Vmpp, Ns.Pmpp, 'kd', 'MarkerFaceColor', [1 0.8 0], 'MarkerSize', 8, 'Tag', 'maaling_MPP')
+plot(ax, Nm.Vmpp, Nm.Pmpp, 'ko', 'MarkerFaceColor', 'r', 'MarkerSize', 5, 'Tag', 'model_MPP')
 ylabel(ax, 'Effekt P [W]')
+
+% Usynlige kopier til legenden, så prikkerne er store nok til at kunne ses dér
+hIm = plot(ax, NaN, NaN, 'o', 'LineStyle', 'none', 'MarkerSize', 5, ...
+    'MarkerFaceColor', lys(cI), 'MarkerEdgeColor', 'none');
+hPm = plot(ax, NaN, NaN, 'o', 'LineStyle', 'none', 'MarkerSize', 5, ...
+    'MarkerFaceColor', lys(cP), 'MarkerEdgeColor', 'none');
 
 xlabel(ax, 'Spænding V [V]')
 saet_akser(ax, xl, yI, yP, nt, cI, cP)
