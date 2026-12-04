@@ -5,13 +5,13 @@
 % så scriptet er selvstændigt.
 
 %% ===================== INDSTILLINGER – RET HER =====================
-modelnavn = 'NYMT_MLT_3delstrenge_G250_G750_G500';        % uden endelse
-spirefil  = fullfile('LabData', 'MLT_3delstrenge_G250_G750_G500.csv');
+modelnavn = 'MLT_3delstrenge_G250-750-500_T25_model';    % uden endelse, som iv_pv_model_figur.m navngav den
+spirefil  = fullfile('LabData', 'MLT_3delstrenge_G250-750-500_maaling.csv');
 flash_nr  = 1;              % hvilken flash i filen (MCMode giver op til 3)
 maalenavn = 'Spire';        % betegnelse for målingen i legenden
 
 mappe     = 'LabModelFigur';                              % model-.mat ligger her, figur gemmes her
-gemnavn   = ['Sammenligning_' modelnavn];                 % '' = gem ikke
+gemnavn   = [erase(modelnavn, '_model') '_sammenligning']; % '' = gem ikke
 
 % Plot
 x_lim     = [0 40];         % [V]
@@ -22,7 +22,13 @@ tekst_pos = [0.04 0.74];    % tekstboksens øverste venstre hjørne (normalisere
 % ====================================================================
 
 %% Indlæs model
-M = load(fullfile(mappe, [modelnavn '.mat']), 'V', 'I', 'P', 'Vmp', 'Imp', 'Pmax');
+modelmat = fullfile(mappe, [modelnavn '.mat']);
+M = load(modelmat, 'V', 'I', 'P', 'Vmp', 'Imp', 'Pmax');
+T_model = NaN;                                % findes kun i .mat-filer fra den nye version
+vars = whos('-file', modelmat);
+if any(strcmp({vars.name}, 'T_sim'))
+    tmp = load(modelmat, 'T_sim');  T_model = tmp.T_sim;
+end
 
 %% Indlæs måling
 S = laes_spire(spirefil);
@@ -118,6 +124,9 @@ if isfield(S.meta, 'ModuleTemp') && isnumeric(S.meta.ModuleTemp)
     fprintf(', T_modul = %.1f °C', S.meta.ModuleTemp);
 end
 fprintf('\n');
+if ~isnan(T_model)
+    fprintf('Model     : T = %g °C\n', T_model);
+end
 fprintf('Model     : Vmp = %.2f V, Imp = %.2f A, Pmax = %.2f W\n', M.Vmp, M.Imp, M.Pmax);
 fprintf('Måling    : Vmp = %.2f V, Imp = %.2f A, Pmax = %.2f W\n', Vmp_m, Imp_m, Pmax_m);
 fprintf('Spire selv: Pmax = %.2f W\n', F.hoved.Pmax);

@@ -1,11 +1,33 @@
 %% IV-PV-figur fra simuleringen – gemmer PDF (rapport), FIG (redigering) og MAT (data)
 % Kør efter simuleringen, så 'out' ligger i workspace.
-% Ret kun 'navn' for hver ny konfiguration.
+%
+% Filnavnet dannes automatisk ud fra indstråling og temperatur:
+%   <beskrivelse>_G<indstråling>_T<temperatur>_model
+% Indstrålingsdelen afhænger af, hvordan G varierer:
+%   Alle celler ens                    -> G1000
+%   Ens inden for hver delstreng       -> G250-750-500     (delstreng 1-2-3)
+%   Varierer inden for en delstreng    -> G1000-500til1000-1000
+%                                         (min til max i den delstreng)
+% I det sidste tilfælde siger navnet kun, HVOR der er variation – skriv
+% derfor skyggemønstret i 'beskrivelse' (fx 'C5-f50'). Den fulde
+% G-vektor gemmes altid i .mat-filen.
 
-navn  = 'NYMT_MLT_3delstrenge_G250_G750_G500';
-mappe = 'LabModelFigur';
+%% ===================== INDSTILLINGER – RET HER =====================
+beskrivelse  = 'MLT_3delstrenge';  % hvad der er simuleret, fx 'MLT_3delstrenge' eller 'T2-C5-f50'
+G_sim        = G_cell;             % indstrålingen modellen brugte [W/m^2] – 60x1 eller 1 værdi
+                                   % pr. delstreng, fx [G1 G2 G3]
+T_sim        = T_cell;             % celletemperaturen modellen brugte [°C] – eller et tal,
+                                   % hvis den står fast i modellen
+n_delstrenge = 3;
+mappe        = 'LabModelFigur';
+% ====================================================================
+
+navn = [lav_navn(beskrivelse, G_sim, T_sim, n_delstrenge) '_model'];
 if ~isfolder(mappe), mkdir(mappe); end
 fil = fullfile(mappe, navn);
+if isfile([fil '.mat'])
+    warning('%s findes allerede og bliver overskrevet.', navn);
+end
 
 % Hent signaler fra simuleringen
 V = out.Voltage.Data(:);
@@ -58,9 +80,36 @@ legend([hI hP hM], {'I', 'P', 'MPP'}, 'Location', 'south', ...
     'Orientation', 'horizontal', 'AutoUpdate', 'off')
 hold off
 
-fprintf('MPP: Vmp = %.2f V, Imp = %.2f A, Pmax = %.2f W\n', Vmp, Imp, Pmax);
+fprintf('%s\nMPP: Vmp = %.2f V, Imp = %.2f A, Pmax = %.2f W\n', navn, Vmp, Imp, Pmax);
 
 % --- Gem ---
 exportgraphics(gcf, [fil '.pdf'], 'ContentType', 'vector');   % til rapporten
 savefig(gcf, [fil '.fig']);                                    % til senere redigering
-save([fil '.mat'], 'V', 'I', 'P', 'Vmp', 'Imp', 'Pmax');       % til sammenligning med målinger
+save([fil '.mat'], 'V', 'I', 'P', 'Vmp', 'Imp', 'Pmax', ...    % til sammenligning med målinger
+     'G_sim', 'T_sim', 'beskrivelse');
+
+
+%% ======================= LOKALE FUNKTIONER =======================
+function navn = lav_navn(beskrivelse, G, T, nd)
+%LAV_NAVN  <beskrivelse>_G<...>_T<...> ud fra indstrålingsvektor og temperatur.
+G = round(G(:));
+if all(G == G(1))                                   % alle celler ens
+    gdel = sprintf('G%d', G(1));
+elseif mod(numel(G), nd) == 0                       % én kolonne pr. delstreng
+    B    = reshape(G, [], nd);
+    dele = cell(1, nd);
+    for j = 1:nd
+        lo = min(B(:, j));  hi = max(B(:, j));
+        if lo == hi
+            dele{j} = sprintf('%d', lo);
+        else
+            dele{j} = sprintf('%dtil%d', lo, hi);
+        end
+    end
+    gdel = ['G' strjoin(dele, '-')];
+else                                                % passer ikke med delstrengene
+    gdel = sprintf('G%dtil%d', min(G), max(G));
+end
+tdel = ['T' strrep(sprintf('%g', T), '.', 'p')];    % 47.5 -> T47p5
+navn = strjoin({beskrivelse, gdel, tdel}, '_');
+end
