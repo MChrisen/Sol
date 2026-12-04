@@ -45,7 +45,8 @@ component solar_cell
         a   = a_ref * (T/Tref);
         Eg  = Eg_ref * (1 - dEgdT*(T - Tref));
         I0  = I0_ref * (T/Tref)^3 * exp((Eg_ref/Tref - Eg/T)/kB);
-        Rsh = Gref*Rsh_ref*Rsh_moerk / (G*Rsh_moerk + Gref*Rsh_ref);  % De Soto || mørk
+        Rsh_ds = Rsh_ref*Rsh_moerk / (Rsh_moerk - Rsh_ref);              % De Soto-grenens andel ved Gref
+        Rsh    = Gref*Rsh_ds*Rsh_moerk / (G*Rsh_moerk + Gref*Rsh_ds);    % De Soto || mørk
         x  = (v + i*Rs)/a;
         ex = if x <= xmax, exp(x) else exp(xmax)*(1 + x - xmax) end;  % begrænset exp
     end

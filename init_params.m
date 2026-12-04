@@ -33,7 +33,8 @@ V_oc_single = 22.8/Ns;
 
 % Celler
 G_cell = 1000 * ones(Ns,1);
-T_cell = 273.15 + 25;
+G_cell(34) = 250;
+T_cell = 273.15 + 22.3915;
 
 % Geometri mm.
 beta_p      = 35;          % hældning
