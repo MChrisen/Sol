@@ -31,6 +31,7 @@ component solar_cell
         Eg_ref    = {1.121, 'eV'};
         dEgdT     = {0.0002677, '1/K'};
         kB        = {8.617333262e-5, 'eV/K'};
+        xmax = {40, '1'};   % grænse for diodens eksponent (limexp)
     end
     variables
         i = {0, 'A'};
@@ -45,10 +46,12 @@ component solar_cell
         Eg  = Eg_ref * (1 - dEgdT*(T - Tref));
         I0  = I0_ref * (T/Tref)^3 * exp((Eg_ref/Tref - Eg/T)/kB);
         Rsh = Gref*Rsh_ref*Rsh_moerk / (G*Rsh_moerk + Gref*Rsh_ref);  % De Soto || mørk
+        x  = (v + i*Rs)/a;
+        ex = if x <= xmax, exp(x) else exp(xmax)*(1 + x - xmax) end;  % begrænset exp
     end
     equations
         v == p.v - n.v;
-        i == IL - I0*(exp((v + i*Rs)/a) - 1) - (v + i*Rs)/Rsh;
+        i == IL - I0*(ex - 1) - (v + i*Rs)/Rsh;
     end
     annotations
         Eg_ref : ExternalAccess = none;

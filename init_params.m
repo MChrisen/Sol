@@ -49,7 +49,7 @@ m           = NaN;         % underkant -> første celle [m]
 
 % Tid og vejrdata
 dt = 600;                                                   % tidsskridt [s]
-load('pvgis_data.mat', 't_k', 'Gh', 'Gbn', 'Gdh', 'off');   % til lookup-tabellerne
+load('pvgis_data.mat', 't_k', 'Gh', 'Gbn', 'Gdh', 'Ta','v10','off');   % til lookup-tabellerne
 
 % Alt til Celleindstråling-subsystemet
 [P, geo] = skygge_parametre('GCR', GCR, 'orientering', orientering, ...
