@@ -23,12 +23,10 @@ tekst_pos = [0.04 0.74];    % tekstboksens øverste venstre hjørne (normalisere
 
 %% Indlæs model
 modelmat = fullfile(mappe, [modelnavn '.mat']);
-M = load(modelmat, 'V', 'I', 'P', 'Vmp', 'Imp', 'Pmax');
-T_model = NaN;                                % findes kun i .mat-filer fra den nye version
-vars = whos('-file', modelmat);
-if any(strcmp({vars.name}, 'T_sim'))
-    tmp = load(modelmat, 'T_sim');  T_model = tmp.T_sim;
-end
+M = load(modelmat);
+if isfield(M, 'resultat'), M = M.resultat; end   % nye filer: alt samlet i structen 'resultat'
+T_model = NaN;
+if isfield(M, 'T'), T_model = M.T; elseif isfield(M, 'T_sim'), T_model = M.T_sim; end
 
 %% Indlæs måling
 S = laes_spire(spirefil);
