@@ -4,10 +4,9 @@
 % som .pdf og .fig. Alle hjælpefunktioner (bl.a. laes_spire) ligger nederst,
 % så scriptet er selvstændigt.
 %
-% Figuren: model = blå linjer, måling = orange punkter. Kurverne er mærket
-% I og P direkte, så legenden kun skal skelne model og måling. Akserne
-% skaleres automatisk med flugtende gitter, målepunkterne fordeles jævnt
-% langs kurven, og legend og tabel placeres, hvor de dækker mindst.
+% Figuren: I er blå og P orange. Modellen er linjer, målingen er alle
+% målepunkter som små hule markører. Akserne skaleres automatisk med
+% flugtende gitter, og legend og tabel placeres, hvor de dækker mindst.
 
 %% ===================== INDSTILLINGER – RET HER =====================
 modelnavn = 'MLT_3delstrenge_G250-750-500_T25_model';    % uden endelse, som iv_pv_model_figur.m navngav den
@@ -22,7 +21,6 @@ gemnavn   = [erase(modelnavn, '_model') '_sammenligning']; % '' = gem ikke
 x_lim       = [];           % [] = automatisk, ellers fx [0 40]
 yI_lim      = [];           % [] = automatisk, ellers fx [0 10]
 yP_lim      = [];           % [] = automatisk, ellers fx [0 250]
-n_markoerer = 40;           % viste målepunkter pr. kurve (jævnt langs kurven; kun plot)
 vis_tabel   = true;         % tabel med nøgletal i figuren
 % ====================================================================
 
@@ -64,9 +62,9 @@ nRMSE_I  = RMSE_I / Nm.Isc * 100;
 afv = @(model, maal) (maal - model) / model * 100;
 
 %% Figur
-cM = [0 0.4470 0.7410];                       % model: blå
-cS = [0.8500 0.3250 0.0980];                  % måling: orange
-mk = {'LineStyle', 'none', 'MarkerSize', 3.5, 'LineWidth', 0.7, 'Color', cS};
+cI = [0 0.4470 0.7410];                       % strøm: blå
+cP = [0.8500 0.3250 0.0980];                  % effekt: orange
+mk = {'LineStyle', 'none', 'MarkerSize', 2.5, 'LineWidth', 0.5};   % små, hule målepunkter
 
 [xl, yI, yP, nt] = akser(max(Nm.Voc, Ns.Voc), max([M.I; Im]), max([M.P; Pm]), ...
                          x_lim, yI_lim, yP_lim);
@@ -74,51 +72,33 @@ mk = {'LineStyle', 'none', 'MarkerSize', 3.5, 'LineWidth', 0.7, 'Color', cS};
 fig = figure('Units', 'centimeters', 'Position', [2 2 14 9], 'Color', 'w');
 ax  = axes(fig);
 
-% Målepunkter jævnt fordelt langs kurven på skærmen (ellers klumper de sig ved knæet)
-nx = @(v) (v - xl(1))/diff(xl);
-nI = @(i) (i - yI(1))/diff(yI);
-nP = @(p) (p - yP(1))/diff(yP);
-ar = (ax.Position(3)*fig.Position(3)) / (ax.Position(4)*fig.Position(4));  % bredde/højde
-idxI = jaevn(nx(Vm), nI(Im), n_markoerer, ar);
-idxP = jaevn(nx(Vm), nP(Pm), n_markoerer, ar);
-
-% --- Venstre akse: strøm ---
+% --- Venstre akse: strøm (model som linje, alle målepunkter ovenpå) ---
 yyaxis(ax, 'left')
-plot(ax, M.V, M.I, '-', 'Color', cM, 'LineWidth', 1.5, 'Tag', 'model_I');  hold(ax, 'on')
-plot(ax, Vm, Im, 'o', mk{:}, 'MarkerIndices', idxI, 'Tag', 'maaling_I')
+hI  = plot(ax, M.V, M.I, '-', 'Color', cI, 'LineWidth', 1.5, 'Tag', 'model_I');  hold(ax, 'on')
+hIm = plot(ax, Vm, Im, 'o', mk{:}, 'Color', cI, 'Tag', 'maaling_I');
 ylabel(ax, 'Strøm I [A]')
 
 % --- Højre akse: effekt ---
 yyaxis(ax, 'right')
-plot(ax, M.V, M.P, '-', 'Color', cM, 'LineWidth', 1.5, 'Tag', 'model_P');  hold(ax, 'on')
-plot(ax, Vm, Pm, 'o', mk{:}, 'MarkerIndices', idxP, 'Tag', 'maaling_P')
-plot(ax, Nm.Vmpp, Nm.Pmpp, 'o', 'MarkerFaceColor', cM, 'MarkerEdgeColor', 'k', ...
-    'MarkerSize', 7, 'Tag', 'model_MPP')
-plot(ax, Ns.Vmpp, Ns.Pmpp, 'd', 'MarkerFaceColor', cS, 'MarkerEdgeColor', 'k', ...
-    'MarkerSize', 7, 'Tag', 'maaling_MPP')
+hP  = plot(ax, M.V, M.P, '-', 'Color', cP, 'LineWidth', 1.5, 'Tag', 'model_P');  hold(ax, 'on')
+hPm = plot(ax, Vm, Pm, 's', mk{:}, 'Color', cP, 'Tag', 'maaling_P');
+plot(ax, Nm.Vmpp, Nm.Pmpp, 'ko', 'MarkerFaceColor', 'r', 'MarkerSize', 7, 'Tag', 'model_MPP')
+plot(ax, Ns.Vmpp, Ns.Pmpp, 'kd', 'MarkerFaceColor', [1 0.8 0], 'MarkerSize', 7, 'Tag', 'maaling_MPP')
 ylabel(ax, 'Effekt P [W]')
 
-% Usynlige linjer, så legenden viser præcis to poster
-hLM = plot(ax, NaN, NaN, '-', 'Color', cM, 'LineWidth', 1.5);
-hLS = plot(ax, NaN, NaN, 'o', mk{:});
-
 xlabel(ax, 'Spænding V [V]')
-saet_akser(ax, xl, yI, yP, nt)
+saet_akser(ax, xl, yI, yP, nt, cI, cP)
 
-% --- Kurveetiketter (over den højeste I-kurve, under den laveste P-kurve) ---
-VI = 0.45*min(Nm.Voc, Ns.Voc);   VP = 0.5*min(Nm.Vmpp, Ns.Vmpp);
-[Vs, is] = unique(Vm);
-I_top  = max(interp1(Vu, Iu, VI), interp1(Vs, Im(is), VI));
-P_bund = min(interp1(Vu, M.P(iu), VP), interp1(Vs, Pm(is), VP));
-R = etiketter(ax, VI, I_top, VP, P_bund, xl, yI, yP);
-
-% Punkter, legend og tabel skal undgå (aksenormaliseret)
+% --- Legend og tabel, placeret hvor de dækker færrest punkter ---
+nx = @(v) (v - xl(1))/diff(xl);
+nI = @(i) (i - yI(1))/diff(yI);
+nP = @(p) (p - yP(1))/diff(yP);
 xy = [nx(M.V) nI(M.I);  nx(M.V) nP(M.P);  nx(Vm) nI(Im);  nx(Vm) nP(Pm);
       nx([Nm.Vmpp; Ns.Vmpp]) nP([Nm.Pmpp; Ns.Pmpp])];
 
-lg = legend([hLM hLS], {'Model', maalenavn}, 'Orientation', 'horizontal', ...
-    'FontSize', 8, 'ItemTokenSize', [14 8], 'AutoUpdate', 'off');
-R  = [R; placer(lg, ax, xy, R)];
+lg = legend([hI hP hIm hPm], {'I model', 'P model', ['I ' maalenavn], ['P ' maalenavn]}, ...
+    'NumColumns', 2, 'FontSize', 8, 'AutoUpdate', 'off');
+R  = placer(lg, ax, xy, zeros(0, 4));
 
 % --- Tabel: model vs. måling (fast bredde, så kolonnerne flugter) ---
 if vis_tabel
@@ -179,15 +159,6 @@ end
 
 
 %% ======================= LOKALE FUNKTIONER =======================
-function idx = jaevn(xn, yn, n, ar)
-%JAEVN  n indeks fordelt med lige stor afstand langs kurven, som den ser ud
-%   på skærmen (ar = aksernes bredde/højde).
-s = [0; cumsum(hypot(diff(xn)*ar, diff(yn)))];
-if s(end) == 0, idx = 1; return; end
-[~, idx] = min(abs(s - linspace(0, s(end), n)), [], 1);
-idx = unique(idx);
-end
-
 function S = laes_spire(fil)
 %LAES_SPIRE  Indlæser en CSV-eksport fra Spire-solsimulatoren.
 %   S = laes_spire(fil) returnerer
@@ -267,7 +238,7 @@ function [xl, yI, yP, n] = akser(Vmax, Imax, Pmax, x_lim, yI_lim, yP_lim)
 %AKSER  Automatiske aksegrænser. Begge y-akser får samme antal intervaller n
 %   med pæne trin (1, 2, 2,5 eller 5 x 10^k), så gitterlinjerne flugter med
 %   tallene på begge akser. Faste grænser ([] = automatisk) overtrumfer.
-luft = 1.12;                                     % plads over kurverne til etiketter
+luft = 1.12;                                     % plads over kurverne
 if isempty(x_lim)
     s  = paent(Vmax*1.02/8);
     xl = [0 s*ceil(Vmax*1.02/s)];
@@ -303,32 +274,16 @@ function ok = er_paen(x)
 ok = abs(paent(x) - x) < 1e-9*x;
 end
 
-function saet_akser(ax, xl, yI, yP, n)
-% Grænser, flugtende gitter, sorte akser og ens skrift.
+function saet_akser(ax, xl, yI, yP, n, cI, cP)
+% Grænser, flugtende gitter, aksefarver som kurverne og ens skrift.
 yyaxis(ax, 'left');   ylim(ax, yI);
 if ~isnan(n), yticks(ax, linspace(yI(1), yI(2), n + 1)); end
 yyaxis(ax, 'right');  ylim(ax, yP);
 if ~isnan(n), yticks(ax, linspace(yP(1), yP(2), n + 1)); end
 xlim(ax, xl);
-ax.YAxis(1).Color = 'k';  ax.YAxis(2).Color = 'k';
+ax.YAxis(1).Color = cI;  ax.YAxis(2).Color = cP;
 ax.FontSize = 9;
 grid(ax, 'on');  box(ax, 'on');
-end
-
-function R = etiketter(ax, VI, I_top, VP, P_bund, xl, yI, yP)
-%ETIKETTER  Skriver 'I' over strømkurven og 'P' under effektkurven direkte
-%   i plottet, så legenden ikke skal forklare, hvilken kurve der er hvilken.
-%   R: etiketternes rektangler [x y b h] i aksenormaliserede koordinater.
-stil = {'FontSize', 10, 'FontAngle', 'italic', 'FontWeight', 'bold'};
-yyaxis(ax, 'left')
-tI = text(ax, VI, I_top + 0.03*diff(yI), 'I', stil{:}, ...
-    'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom');
-yyaxis(ax, 'right')
-tP = text(ax, VP + 0.015*diff(xl), P_bund - 0.03*diff(yP), 'P', stil{:}, ...
-    'HorizontalAlignment', 'left', 'VerticalAlignment', 'top');
-drawnow
-tI.Units = 'normalized';  tP.Units = 'normalized';
-R = [tI.Extent; tP.Extent];
 end
 
 function rekt = placer(h, ax, xy, optaget)

@@ -12,9 +12,8 @@
 % derfor skyggemønstret i 'beskrivelse' (fx 'C5-f50'). Den fulde
 % G-vektor gemmes altid i .mat-filen.
 %
-% Figuren: modellen er blå (sammenligningsscriptet tegner målinger orange),
-% kurverne er mærket I og P direkte, akserne skaleres automatisk med
-% flugtende gitter, og tekstboksen placeres, hvor den dækker mindst.
+% Figuren: I er blå og P orange. Akserne skaleres automatisk med flugtende
+% gitter, og legend og tekstboks placeres, hvor de dækker mindst.
 
 %% ===================== INDSTILLINGER – RET HER =====================
 beskrivelse  = 'MLT_3delstrenge';  % hvad der er simuleret, fx 'MLT_3delstrenge' eller 'T2-C5-f50'
@@ -59,7 +58,8 @@ V = V(m);  I = I(m);  P = P(m);
 Vmp = N.Vmpp;  Imp = N.Impp;  Pmax = N.Pmpp;
 
 %% Figur
-cM    = [0 0.4470 0.7410];                    % model: blå
+cI    = [0 0.4470 0.7410];                    % strøm: blå
+cP    = [0.8500 0.3250 0.0980];               % effekt: orange
 guide = {':', 'Color', [0.5 0.5 0.5], 'LineWidth', 0.8, 'HandleVisibility', 'off'};
 [xl, yI, yP, nt] = akser(N.Voc, max(I), max(P), x_lim, yI_lim, yP_lim);
 
@@ -68,34 +68,24 @@ ax  = axes(fig);
 
 % --- Venstre akse: strøm ---
 yyaxis(ax, 'left')
-plot(ax, V, I, '-', 'Color', cM, 'LineWidth', 1.5, 'Tag', 'model_I');  hold(ax, 'on')
+hI = plot(ax, V, I, '-', 'Color', cI, 'LineWidth', 1.5, 'Tag', 'model_I');  hold(ax, 'on')
 plot(ax, [xl(1) Vmp], [Imp Imp], guide{:})                 % Imp ud til venstre akse
-plot(ax, Vmp, Imp, 'o', 'MarkerFaceColor', cM, 'MarkerEdgeColor', 'k', ...
-    'MarkerSize', 6, 'Tag', 'model_MPP_I')
+plot(ax, Vmp, Imp, 'ko', 'MarkerFaceColor', 'k', 'MarkerSize', 6, ...
+    'HandleVisibility', 'off', 'Tag', 'model_MPP_I')
 ylabel(ax, 'Strøm I [A]')
 
 % --- Højre akse: effekt ---
 yyaxis(ax, 'right')
-plot(ax, V, P, '-', 'Color', cM, 'LineWidth', 1.5, 'Tag', 'model_P');  hold(ax, 'on')
+hP = plot(ax, V, P, '-', 'Color', cP, 'LineWidth', 1.5, 'Tag', 'model_P');  hold(ax, 'on')
 plot(ax, [Vmp Vmp], [yP(1) Pmax], guide{:})                % Vmp ned til x-aksen
 plot(ax, [Vmp xl(2)], [Pmax Pmax], guide{:})               % Pmax ud til højre akse
-plot(ax, Vmp, Pmax, 'o', 'MarkerFaceColor', cM, 'MarkerEdgeColor', 'k', ...
-    'MarkerSize', 7, 'Tag', 'model_MPP')
+hM = plot(ax, Vmp, Pmax, 'ko', 'MarkerFaceColor', 'r', 'MarkerSize', 7, 'Tag', 'model_MPP');
 ylabel(ax, 'Effekt P [W]')
 
 xlabel(ax, 'Spænding V [V]')
-saet_akser(ax, xl, yI, yP, nt)
+saet_akser(ax, xl, yI, yP, nt, cI, cP)
 
-% --- Kurveetiketter og tekstboks ---
-[Vu, iu] = unique(V);
-VI = 0.45*N.Voc;   VP = 0.5*Vmp;
-R  = etiketter(ax, VI, interp1(Vu, I(iu), VI), VP, interp1(Vu, P(iu), VP), xl, yI, yP);
-
-tb = text(ax, 0, 0, sprintf('V_{mp} = %.2f V\nI_{mp} = %.2f A\nP_{max} = %.1f W', ...
-    Vmp, Imp, Pmax), 'Units', 'normalized', 'VerticalAlignment', 'bottom', ...
-    'BackgroundColor', 'w', 'EdgeColor', [0.6 0.6 0.6], 'Margin', 4, 'FontSize', 9);
-
-% Punkter, tekstboksen skal undgå (aksenormaliseret)
+% --- Legend og tekstboks, placeret hvor de dækker færrest kurvepunkter ---
 nx = @(v) (v - xl(1))/diff(xl);
 nI = @(i) (i - yI(1))/diff(yI);
 nP = @(p) (p - yP(1))/diff(yP);
@@ -104,6 +94,14 @@ xy = [nx(V) nI(I);  nx(V) nP(P);
       nx(xl(1) + g*(Vmp - xl(1)))  nI(Imp)*ones(40, 1);
       nx(Vmp)*ones(40, 1)          nP(yP(1) + g*(Pmax - yP(1)));
       nx(Vmp + g*(xl(2) - Vmp))    nP(Pmax)*ones(40, 1)];
+
+lg = legend([hI hP hM], {'I', 'P', 'MPP'}, 'Orientation', 'horizontal', ...
+    'FontSize', 8, 'AutoUpdate', 'off');
+R  = placer(lg, ax, xy, zeros(0, 4));
+
+tb = text(ax, 0, 0, sprintf('V_{mp} = %.2f V\nI_{mp} = %.2f A\nP_{max} = %.1f W', ...
+    Vmp, Imp, Pmax), 'Units', 'normalized', 'VerticalAlignment', 'bottom', ...
+    'BackgroundColor', 'w', 'EdgeColor', [0.6 0.6 0.6], 'Margin', 4, 'FontSize', 9);
 placer(tb, ax, xy, R);
 hold(ax, 'off')
 
@@ -155,7 +153,7 @@ function [xl, yI, yP, n] = akser(Vmax, Imax, Pmax, x_lim, yI_lim, yP_lim)
 %AKSER  Automatiske aksegrænser. Begge y-akser får samme antal intervaller n
 %   med pæne trin (1, 2, 2,5 eller 5 x 10^k), så gitterlinjerne flugter med
 %   tallene på begge akser. Faste grænser ([] = automatisk) overtrumfer.
-luft = 1.12;                                     % plads over kurverne til etiketter
+luft = 1.12;                                     % plads over kurverne
 if isempty(x_lim)
     s  = paent(Vmax*1.02/8);
     xl = [0 s*ceil(Vmax*1.02/s)];
@@ -191,32 +189,16 @@ function ok = er_paen(x)
 ok = abs(paent(x) - x) < 1e-9*x;
 end
 
-function saet_akser(ax, xl, yI, yP, n)
-% Grænser, flugtende gitter, sorte akser og ens skrift.
+function saet_akser(ax, xl, yI, yP, n, cI, cP)
+% Grænser, flugtende gitter, aksefarver som kurverne og ens skrift.
 yyaxis(ax, 'left');   ylim(ax, yI);
 if ~isnan(n), yticks(ax, linspace(yI(1), yI(2), n + 1)); end
 yyaxis(ax, 'right');  ylim(ax, yP);
 if ~isnan(n), yticks(ax, linspace(yP(1), yP(2), n + 1)); end
 xlim(ax, xl);
-ax.YAxis(1).Color = 'k';  ax.YAxis(2).Color = 'k';
+ax.YAxis(1).Color = cI;  ax.YAxis(2).Color = cP;
 ax.FontSize = 9;
 grid(ax, 'on');  box(ax, 'on');
-end
-
-function R = etiketter(ax, VI, I_top, VP, P_bund, xl, yI, yP)
-%ETIKETTER  Skriver 'I' over strømkurven og 'P' under effektkurven direkte
-%   i plottet, så legenden ikke skal forklare, hvilken kurve der er hvilken.
-%   R: etiketternes rektangler [x y b h] i aksenormaliserede koordinater.
-stil = {'FontSize', 10, 'FontAngle', 'italic', 'FontWeight', 'bold'};
-yyaxis(ax, 'left')
-tI = text(ax, VI, I_top + 0.03*diff(yI), 'I', stil{:}, ...
-    'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom');
-yyaxis(ax, 'right')
-tP = text(ax, VP + 0.015*diff(xl), P_bund - 0.03*diff(yP), 'P', stil{:}, ...
-    'HorizontalAlignment', 'left', 'VerticalAlignment', 'top');
-drawnow
-tI.Units = 'normalized';  tP.Units = 'normalized';
-R = [tI.Extent; tP.Extent];
 end
 
 function rekt = placer(h, ax, xy, optaget)
