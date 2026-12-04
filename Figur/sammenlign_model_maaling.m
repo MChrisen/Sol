@@ -4,10 +4,14 @@
 % som .pdf og .fig. Alle hjælpefunktioner (bl.a. laes_spire) ligger nederst,
 % så scriptet er selvstændigt.
 %
-% Figuren: I er blå og P orange. Modellen er en mørk linje, målingen er
-% alle målepunkter som små, hule, lyse firkanter under linjen. Akserne
-% skaleres automatisk med flugtende gitter, og legend og tabel placeres,
-% hvor de dækker mindst.
+% Figuren har to paneler med fælles spændingsakse:
+%   Øverst  IV- og PV-kurven. I er blå og P orange. Modellen er en linje,
+%           målingen er hule cirkler – et udsnit jævnt fordelt langs kurven,
+%           så de ikke smelter sammen til et bånd, når de følger modellen.
+%   Nederst Afvigelsen I_måling - I_model for ALLE målepunkter. Her ses de
+%           forskelle, der er for små til at skelne i overlejringen.
+% Akserne skaleres automatisk med flugtende gitter, og legend og tabel
+% placeres, hvor de dækker mindst.
 
 %% ===================== INDSTILLINGER – RET HER =====================
 modelnavn = 'MLT_3delstrenge_G250-750-500_T25_model';    % uden endelse, som iv_pv_model_figur.m navngav den
@@ -23,9 +27,8 @@ x_lim       = [];           % [] = automatisk, ellers fx [0 40]
 yI_lim      = [];           % [] = automatisk, ellers fx [0 10]
 yP_lim      = [];           % [] = automatisk, ellers fx [0 250]
 vis_tabel   = true;         % tabel med nøgletal i figuren
-firkant     = 3;            % målepunkternes størrelse
-kant        = 0.4;          % firkanternes kanttykkelse
-lyshed      = 0.35;         % hvor meget lysere målepunkterne er end modellinjen (0 = samme farve, 1 = hvid)
+vis_afv     = true;         % panel under figuren med afvigelsen I_måling - I_model
+n_markoerer = 35;           % viste målemarkører pr. kurve i hovedplottet (Inf = alle)
 % ====================================================================
 
 %% Indlæs model
@@ -66,50 +69,61 @@ nRMSE_I  = RMSE_I / Nm.Isc * 100;
 afv = @(model, maal) (maal - model) / model * 100;
 
 %% Figur
-% Målepunkterne er små, hule firkanter med tynd kant i en lysere udgave af
-% kurvens farve og ligger UNDER modellinjen. De hule firkanter kan skelnes
-% enkeltvis, og modellen ses som den mørke linje gennem dem, også når de
-% næsten falder sammen.
-cI  = [0 0.4470 0.7410];                      % strøm: blå
-cP  = [0.8500 0.3250 0.0980];                 % effekt: orange
-lys = @(c) c + (1 - c)*lyshed;                % lysere udgave af en farve
-mkI = {'s', 'LineStyle', 'none', 'MarkerSize', firkant, 'LineWidth', kant, ...
-       'MarkerEdgeColor', lys(cI), 'MarkerFaceColor', 'none'};
-mkP = {'s', 'LineStyle', 'none', 'MarkerSize', firkant, 'LineWidth', kant, ...
-       'MarkerEdgeColor', lys(cP), 'MarkerFaceColor', 'none'};
+cI = [0 0.4470 0.7410];                       % strøm: blå
+cP = [0.8500 0.3250 0.0980];                  % effekt: orange
 
 [xl, yI, yP, nt] = akser(max(Nm.Voc, Ns.Voc), max([M.I; Im]), max([M.P; Pm]), ...
                          x_lim, yI_lim, yP_lim);
 
-fig = figure('Units', 'centimeters', 'Position', [2 2 14 9], 'Color', 'w');
-ax  = axes(fig);
+% Layout i cm: hovedplot øverst, afvigelsespanel nederst, samme bredde
+B  = 14;   ml = 1.6;  mr = 1.7;               % figurbredde, venstre/højre margen
+mb = 1.2;  mt = 0.3;                          % margen under/over
+ha = 2.4;  gap = 0.25;                        % afvigelsespanelets højde og afstand
+if ~vis_afv, ha = 0; gap = 0; end
+hh = 6.8;                                     % hovedplottets højde
+H  = mb + ha + gap + hh + mt;
+fig = figure('Units', 'centimeters', 'Position', [2 2 B H], 'Color', 'w');
+pos = @(y, h) [ml/B, y/H, (B - ml - mr)/B, h/H];
+ax  = axes(fig, 'Position', pos(mb + ha + gap, hh));
 
-% --- Venstre akse: strøm (målepunkter først, modellinjen ovenpå) ---
+% Målemarkører jævnt fordelt langs kurven, som den ser ud på skærmen
+nx = @(v) (v - xl(1))/diff(xl);
+nI = @(i) (i - yI(1))/diff(yI);
+nP = @(p) (p - yP(1))/diff(yP);
+if isinf(n_markoerer)
+    idxI = 1:numel(Vm);  idxP = idxI;
+else
+    ar   = (B - ml - mr)/hh;                  % hovedplottets bredde/højde
+    idxI = jaevn(nx(Vm), nI(Im), n_markoerer, ar);
+    idxP = jaevn(nx(Vm), nP(Pm), n_markoerer, ar);
+end
+mk = {'LineStyle', 'none', 'MarkerSize', 4, 'LineWidth', 0.8, 'MarkerFaceColor', 'none'};
+
+% --- Venstre akse: strøm (markører først, modellinjen ovenpå gennem dem) ---
 yyaxis(ax, 'left')
-plot(ax, Vm, Im, mkI{:}, 'Tag', 'maaling_I');  hold(ax, 'on')
-hI = plot(ax, M.V, M.I, '-', 'Color', cI, 'LineWidth', 1.2, 'Tag', 'model_I');
+hIm = plot(ax, Vm, Im, 'o', mk{:}, 'Color', cI, 'MarkerIndices', idxI, 'Tag', 'maaling_I');
+hold(ax, 'on')
+hI  = plot(ax, M.V, M.I, '-', 'Color', cI, 'LineWidth', 1.3, 'Tag', 'model_I');
 ylabel(ax, 'Strøm I [A]')
 
 % --- Højre akse: effekt ---
 yyaxis(ax, 'right')
-plot(ax, Vm, Pm, mkP{:}, 'Tag', 'maaling_P');  hold(ax, 'on')
-hP = plot(ax, M.V, M.P, '-', 'Color', cP, 'LineWidth', 1.2, 'Tag', 'model_P');
-% MPP: målingens ruder bagved og lidt større, så modellens cirkel ses ovenpå
+hPm = plot(ax, Vm, Pm, 'o', mk{:}, 'Color', cP, 'MarkerIndices', idxP, 'Tag', 'maaling_P');
+hold(ax, 'on')
+hP  = plot(ax, M.V, M.P, '-', 'Color', cP, 'LineWidth', 1.3, 'Tag', 'model_P');
+% MPP: målingens rude bagved og lidt større, så modellens cirkel ses ovenpå
 plot(ax, Ns.Vmpp, Ns.Pmpp, 'kd', 'MarkerFaceColor', [1 0.8 0], 'MarkerSize', 8, 'Tag', 'maaling_MPP')
 plot(ax, Nm.Vmpp, Nm.Pmpp, 'ko', 'MarkerFaceColor', 'r', 'MarkerSize', 5, 'Tag', 'model_MPP')
 ylabel(ax, 'Effekt P [W]')
 
-% Usynlige kopier til legenden, så firkanterne er store nok til at kunne ses dér
-hIm = plot(ax, NaN, NaN, mkI{:}, 'MarkerSize', 5);
-hPm = plot(ax, NaN, NaN, mkP{:}, 'MarkerSize', 5);
-
-xlabel(ax, 'Spænding V [V]')
 saet_akser(ax, xl, yI, yP, nt, cI, cP)
+if vis_afv
+    set(ax, 'XTickLabel', [])                 % x-tallene står under afvigelsespanelet
+else
+    xlabel(ax, 'Spænding V [V]')
+end
 
 % --- Legend og tabel, placeret hvor de dækker færrest punkter ---
-nx = @(v) (v - xl(1))/diff(xl);
-nI = @(i) (i - yI(1))/diff(yI);
-nP = @(p) (p - yP(1))/diff(yP);
 xy = [nx(M.V) nI(M.I);  nx(M.V) nP(M.P);  nx(Vm) nI(Im);  nx(Vm) nP(Pm);
       nx([Nm.Vmpp; Ns.Vmpp]) nP([Nm.Pmpp; Ns.Pmpp])];
 
@@ -117,7 +131,6 @@ lg = legend([hI hP hIm hPm], {'I model', 'P model', ['I ' maalenavn], ['P ' maal
     'NumColumns', 2, 'FontSize', 8, 'AutoUpdate', 'off');
 R  = placer(lg, ax, xy, zeros(0, 4));
 
-% --- Tabel: model vs. måling (fast bredde, så kolonnerne flugter) ---
 if vis_tabel
     raek  = @(n, a, b, d) sprintf(['%-9s%8.' d 'f%8.' d 'f%+7.1f%%'], n, a, b, afv(a, b));
     tekst = { sprintf('%-9s%8s%8s%8s', '', 'Model', 'Måling', 'Afv.'), ...
@@ -134,6 +147,30 @@ if vis_tabel
     placer(tb, ax, xy, R);
 end
 hold(ax, 'off')
+
+% --- Afvigelsespanel: I_måling - I_model for alle målepunkter ---
+if vis_afv
+    axa = axes(fig, 'Position', pos(mb, ha));
+    dI  = Im - I_mod;                         % NaN uden for modellens spændingsområde
+    plot(axa, xl, [0 0], '-', 'Color', [0.35 0.35 0.35], 'LineWidth', 0.8, 'HandleVisibility', 'off')
+    hold(axa, 'on')
+    plot(axa, Vm, dI, '.', 'Color', cI, 'MarkerSize', 5, 'Tag', 'afvigelse_I')
+    hold(axa, 'off')
+
+    % Symmetrisk skala ud fra 99 %-fraktilen, så få spidser ved Voc (hvor
+    % kurven er stejl) ikke presser resten af afvigelserne flade
+    a = sort(abs(dI(f)));
+    r = 1.15*a(max(1, ceil(0.99*numel(a))));
+    if ~(r > 0), r = 1e-3; end
+    s = paent(r/2);   lim = s*ceil(r/s);
+    ylim(axa, [-lim lim]);   yticks(axa, -lim:s:lim)
+    xlim(axa, xl);           xticks(axa, ax.XTick)
+    ylabel(axa, '\DeltaI [A]')
+    xlabel(axa, 'Spænding V [V]')
+    axa.YAxis.Color = cI;  axa.FontSize = 9;
+    grid(axa, 'on');  box(axa, 'on')
+    try, linkaxes([ax axa], 'x'); catch, end  % zoom følges ad i .fig-filen
+end
 
 %% Udskriv resultater
 felter = {'Isc', 'Voc', 'Vmpp', 'Impp', 'Pmpp', 'FF'};
@@ -176,6 +213,16 @@ end
 
 
 %% ======================= LOKALE FUNKTIONER =======================
+function idx = jaevn(xn, yn, n, ar)
+%JAEVN  n indeks med lige stor afstand langs kurven, som den ser ud på
+%   skærmen (ar = aksernes bredde/højde). Uden dette klumper markørerne sig
+%   ved knæet, hvor Spire måler tættest.
+s = [0; cumsum(hypot(diff(xn)*ar, diff(yn)))];
+if s(end) == 0, idx = 1; return; end
+[~, idx] = min(abs(s - linspace(0, s(end), n)), [], 1);
+idx = unique(idx);
+end
+
 function S = laes_spire(fil)
 %LAES_SPIRE  Indlæser en CSV-eksport fra Spire-solsimulatoren.
 %   S = laes_spire(fil) returnerer
