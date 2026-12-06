@@ -16,7 +16,7 @@ arguments
     opt.rho         (1,1) double = 0.20    % albedo
     opt.b0          (1,1) double = 0.05    % ASHRAE-koefficient (0 = ingen refleksionstab)
     opt.c_celle     (1,1) double = 0.156   % cellens sidelængde. Mål den på panelet
-    opt.p_celle     (1,1) double = 0.159   % pitch: celle + mellemrum. Mål den på panelet
+    opt.p_celle     (1,1) double = 0.159   % pitch: celle + mellemrum.
     opt.m           (1,1) double = NaN     % modulets underkant -> første celle. NaN: cellefeltet centreret
     opt.L           (1,1) double = NaN     % rækkens længde langs hældningen. NaN: fra REC245PE og orienteringen
 end
@@ -34,7 +34,7 @@ if ~isnan(opt.L)
 end
 m = opt.m;
 if isnan(m)
-    m = (L - ((n_lag - 1)*opt.p_celle + opt.c_celle))/2;   % antager cellefeltet centreret
+    m = (L - ((n_lag - 1)*opt.p_celle + opt.c_celle))/2;   % cellefeltet centreret
 end
 d = L/opt.GCR;
  

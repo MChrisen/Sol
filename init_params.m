@@ -39,12 +39,12 @@ T_cell = 273.15 + 22.3915;
 % Geometri mm.
 beta_p      = 35;          % hældning
 gamma_p     = 180;         % modulazimut, samme konvention som gamma_s (syd = 180)
-GCR         = 0.991/1.69;        % dækningsgrad L/d
+GCR         = L/1.69;        % dækningsgrad L/d
 rho         = 0.20;        % albedo
 b0          = 0.05;        % ASHRAE-koefficient
 orientering = 'landskab';  % 'portraet' eller 'landskab'
-c_celle     = 0.156;       % cellens sidelængde [m]  <- mål
-p_celle     = 0.159;       % pitch, celle + mellemrum [m]  <- mål
+c_celle     = 0.156;       % cellens sidelængde [m]
+p_celle     = 0.159;       % pitch, celle + mellemrum [m]
 m           = NaN;         % underkant -> første celle [m]
 
 
