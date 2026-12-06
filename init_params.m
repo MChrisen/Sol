@@ -39,7 +39,7 @@ T_cell = 273.15 + 22.3915;
 % Geometri mm.
 beta_p      = 35;          % hældning
 gamma_p     = 180;         % modulazimut, samme konvention som gamma_s (syd = 180)
-GCR         = L/1.69;        % dækningsgrad L/d
+d           = 2.0;         % rækkeafstand [m], vandret forkant til forkant (sweeppet overskriver P)
 rho         = 0.20;        % albedo
 b0          = 0.05;        % ASHRAE-koefficient
 orientering = 'landskab';  % 'portraet' eller 'landskab'
@@ -53,7 +53,7 @@ dt = 600;                                                   % tidsskridt [s]
 load('pvgis_data.mat', 't_k', 'Gh', 'Gbn', 'Gdh', 'Ta','v10','off');   % til lookup-tabellerne
 
 % Alt til Celleindstråling-subsystemet
-[P, geo] = skygge_parametre('GCR', GCR, 'orientering', orientering, ...
+[P, geo] = skygge_parametre('d', d, 'orientering', orientering, ...
     'beta_p', beta_p, 'gamma_p', gamma_p, 'rho', rho, 'b0', b0, ...
     'c_celle', c_celle, 'p_celle', p_celle, 'm', m);
 
