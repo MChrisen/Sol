@@ -27,7 +27,8 @@ for j = 1:numel(N_liste)
     end
     tic
     out = parsim(in, 'UseFastRestart', 'on', 'TransferBaseWorkspaceVariables', 'off', ...
-        'ManageDependencies', 'off', 'ShowProgress', 'off');
+        'ManageDependencies', 'off', 'ShowProgress', 'off', ...
+        'ShowSimulationManager', 'on');            % fremdrift pr. kørsel
     t = toc;
     if any(~cellfun(@isempty, {out.ErrorMessage})), error(out(1).ErrorMessage); end
     res(j, :) = [t, N*(dage/365)/(t/3600)];
