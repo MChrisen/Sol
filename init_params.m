@@ -61,6 +61,9 @@ load('pvgis_data.mat', 't_k', 'Gh', 'Gbn', 'Gdh', 'Ta','v10','off');   % til loo
 %Kald til cellemodel
 load_system('SOLTEST');
 set_param('SOLTEST', 'FastRestart', 'off');
+% LoggingToFile skal være 'off': ellers kan Fast Restart ikke slås til, og
+% hvert kald fra pv_maks kompilerer SOLTEST forfra (ca. 3,4 s i stedet for < 0,5 s).
+set_param('SOLTEST', 'LoggingToFile', 'off');
 set_param('SOLTEST', 'SignalLogging', 'off', 'InspectSignalLogs', 'off', ...
     'SaveOutput', 'off', 'SaveState', 'off', 'SaveFinalState', 'off', 'SimscapeLogType', 'none');
 set_param('SOLTEST', 'FastRestart', 'on');
