@@ -62,7 +62,8 @@ out = parsim(in, 'UseFastRestart', 'on', ...
     'SetupFcn', @() sweep_opsaetning(rod), ...
     'TransferBaseWorkspaceVariables', 'off', ...   % workerne kører selv init_params
     'ManageDependencies', 'off', ...               % samme disk: brug repoets filer direkte
-    'StopOnError', 'off', 'ShowProgress', 'on');
+    'StopOnError', 'off', 'ShowProgress', 'on', ...
+    'ShowSimulationManager', 'on');               % fremdrift pr. kørsel
 fprintf('Sweep færdigt på %.1f timer.\n', toc/3600);
 
 %% Fejl
