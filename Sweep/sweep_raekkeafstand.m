@@ -1,13 +1,12 @@
 %% SWEEP_RAEKKEAFSTAND  Årsmodellen (solpos) for en række rækkeafstande d, parallelt.
 % Én kørsel pr. d plus én reference uden forreste række. Hver kørsel gemmer
-% sit eget lille resultat i Resultater/ (se sweep_gem.m), så et afbrudt sweep
-% kan startes igen: kørsler med en færdig fil springes over.
-% Geometri og øvrige indstillinger tages fra init_params.m, så der kun er ét
-% sted at ændre dem. Resultaterne vises med sweep_resultater.m.
+% sit eget lille resultat i Resultater/
+% Geometri og øvrige indstillinger tages fra init_params.m
+% Resultaterne vises med sweep_resultater.m.
 
 %% Indstillinger
-d_liste   = 1.0:0.5:5.0;     % rækkeafstande [m], vandret forkant til forkant
-n_workers = 8;               % se test_workers.m
+d_liste   = 1.0:0.4:5.0;     % rækkeafstande [m], vandret forkant til forkant
+n_workers = 6;               % se test_workers.m
 mdl       = 'solpos';        % årsmodellen
 d_ref     = 1e6;             % "uendelig" afstand: ingen skygge, fuld himmel
 
