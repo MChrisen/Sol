@@ -44,7 +44,7 @@ T_manuel = [];              % [] = filens Module Temp. Ellers én værdi pr. fil
 
 % Kontrolfigur med målingerne korrigeret til STC (IEC 60891, procedure 1)
 vis_stc   = true;
-beta_Voc  = -0.119;         % [V/K] databladets Voc-koefficient
+beta_Voc  = -0.27/100*37.1; % [V/K] databladets Voc-koefficient (REC PE BLK US: -0,27 %/K af Voc = 37,1 V)
 kappa     = 0;              % [Ohm/K] kurvekorrektionsfaktor (0 = ingen)
 
 % Plot og gem
