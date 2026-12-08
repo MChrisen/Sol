@@ -31,7 +31,8 @@ ref_nr   = 1;               % målingen modellen er fittet til (får '(fit)' bag
 % Model: modulparametre ved STC (25 °C, 1000 W/m^2) – samme som init_params.m
 mdl       = struct();      % (nulstiller evt. variabel af samme navn i workspace)
 mdl.IL    = 8.662874196;    % [A]
-mdl.I0    = 1.970411761e-08;% [A]
+mdl.I0    = 1.5692891043e-08;% [A]  (I0_m fra init_params.m)
+mdl.Eg    = 0.796877;       % [eV] effektivt båndgab (Eg_m / Eg_ref i solar_cell.ssc)
 mdl.a     = 1.83324586;     % [V]  modificeret idealitetsfaktor a = Ns*n*k*T/q ved 25 °C
 mdl.Rs    = 0.3796199739;   % [Ohm]
 mdl.Rsh   = 296.5974308;    % [Ohm]
@@ -379,9 +380,9 @@ end
 
 function p2 = desoto_flyt(p, G, T)
 % Modulparametre ved STC -> ved G [W/m^2] og T [°C]. Samme relationer som
-% +pv/solar_cell.ssc (De Soto et al. 2006), med Eg = 1.121*(1 - 0.0002677*(T - 25)).
+% +pv/solar_cell.ssc (De Soto et al. 2006), med Eg = p.Eg*(1 - 0.0002677*(T - 25)).
 kB = 8.617333262e-5;  Tr = 298.15;  TK = T + 273.15;
-Eg = @(t) 1.121*(1 - 0.0002677*(t - 298.15));
+Eg = @(t) p.Eg*(1 - 0.0002677*(t - 298.15));
 p2     = p;
 p2.IL  = G/1000*(p.IL + p.alpha*(TK - Tr));
 p2.a   = p.a*TK/Tr;
