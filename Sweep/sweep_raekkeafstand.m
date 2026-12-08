@@ -5,7 +5,7 @@
 % Resultaterne vises med sweep_resultater.m.
 
 %% Indstillinger
-d_liste   = 1.0:0.4:5.0;     % rækkeafstande [m], vandret forkant til forkant
+d_liste   = 1.0:0.25:2.0;     % rækkeafstande [m], vandret forkant til forkant
 n_workers = 6;               % se test_workers.m
 mdl       = 'solpos';        % årsmodellen
 d_ref     = 1e6;             % "uendelig" afstand: ingen skygge, fuld himmel
