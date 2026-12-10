@@ -28,7 +28,7 @@ component solar_cell
         alpha     = {0.00431, 'A/K'};
         Gref      = {1000, 'W/m^2'};
         Tref      = {298.15, 'K'};
-        Eg_ref    = {0.796877, 'eV'};  % effektivt båndgab (dVoc/dT = datablad), samme som Eg_m i init_params.m
+        Eg_ref    = {1.121, 'eV'};
         dEgdT     = {0.0002677, '1/K'};
         kB        = {8.617333262e-5, 'eV/K'};
         xmax = {40, '1'};   % grænse for diodens eksponent (limexp)
