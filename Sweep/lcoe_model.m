@@ -1,13 +1,8 @@
-function [LCOE, a, b, kappa] = lcoe_model(p, d, E, W)
+function [LCOE, a, b, kappa] = lcoe_model(d, E, W, prm)
 %LCOE_MODEL  LCOE for ét typisk modul i et stort anlæg (uendelige rækker).
-%   [LCOE, a, b, kappa] = lcoe_model(p, d, E, W)
-%   p     struct med parametrene
-%           p.pris_Wp [kr/Wp]     systempris: modul, stativ, kabler, inverterandel, installation
-%           p.DV_Wp   [kr/Wp/år]  drift og vedligehold
-%           p.c_jord  [kr/m^2]    jordkøb (engangsinvestering)
-%           p.r       [-]         kalkulationsrente
-%           p.n       [år]        levetid
-%           p.P_stc   [Wp]        modulets mærkeeffekt
+%   prm = lcoe_model()                          parametrene nedenfor
+%   [LCOE, a, b, kappa] = lcoe_model(d, E, W)        med parametrene nedenfor
+%   [LCOE, a, b, kappa] = lcoe_model(d, E, W, prm)   med andre parametre (fx følsomhed)
 %   d     rækkeafstand [m] (vektor)
 %   E     årsenergi pr. modul ved d [kWh/år] (samme størrelse som d)
 %   W     modulets bredde langs rækken [m]
@@ -21,11 +16,28 @@ function [LCOE, a, b, kappa] = lcoe_model(p, d, E, W)
 % d afhænger kun af kappa, og optimum opfylder E'(d)/E(d) = b/(a + b*d).
 % Degradering og elpris er ikke med.
 
-CRF   = p.r*(1 + p.r)^p.n/((1 + p.r)^p.n - 1);   % [1/år]
-C_mod = p.pris_Wp*p.P_stc;                       % [kr/modul]
-DV    = p.DV_Wp*p.P_stc;                         % [kr/modul/år]
+%% Parametre (kilder i lcoe_kilder.bib) - ret dem her
+prm0.pris_Wp = 4.42;  % [kr/Wp]     systempris. IRENA 2025: 667 USD/kW x 6,621 kr/USD
+prm0.DV_Wp   = 0.050; % [kr/Wp/år]  drift og vedligehold. IRENA, Europa 2024: 7,3 USD/kW/år
+prm0.c_jord  = 17.7;  % [kr/m^2]    jordkøb
+prm0.r       = 0.07;  % [-]         kalkulationsrente. Energistyrelsen (rentabilitetsvurdering)
+prm0.n       = 25;    % [år]        levetid. Energistyrelsen (rentabilitetsvurdering)
+prm0.P_stc   = 245;   % [Wp]        REC245PE
+
+if nargin == 0                    % kun parametrene
+    LCOE = prm0;
+    return
+end
+if nargin < 4
+    prm = prm0;
+end
+
+%% Model
+CRF   = prm.r*(1 + prm.r)^prm.n/((1 + prm.r)^prm.n - 1);   % [1/år]
+C_mod = prm.pris_Wp*prm.P_stc;                             % [kr/modul]
+DV    = prm.DV_Wp*prm.P_stc;                               % [kr/modul/år]
 a     = CRF*C_mod + DV;
-b     = CRF*p.c_jord*W;
+b     = CRF*prm.c_jord*W;
 kappa = b/(a*W);
 LCOE  = (a + b*d)./E;
 end
